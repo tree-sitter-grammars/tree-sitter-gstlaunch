@@ -1,0 +1,68 @@
+// gstlaunch grammar for tree-sitter (native DSL).
+// Translated from grammar.js.
+
+macro sep1(rule: rule_t, sep: rule_t) rule_t {
+    seq(rule, repeat(seq(sep, rule)))
+}
+
+grammar {
+    language: "gstlaunch",
+    extras: [regexp(r"\s|\\\r?\n")],
+    conflicts: [
+        [simple_element],
+        [bin, simple_element, reference],
+    ],
+}
+
+rule pipeline { repeat(fragment) }
+
+rule fragment { sep1(element, "!") }
+
+rule element { choice(caps, bin, simple_element, reference) }
+
+rule string_literal {
+    choice(
+        seq(
+            "\"",
+            repeat(choice(
+                alias(token_immediate(prec(1, regexp(r#"[^\\"\n]+"#))), string_content),
+            )),
+            "\"",
+        ),
+        seq(
+            "'",
+            repeat(choice(
+                alias(token_immediate(prec(1, regexp(r#"[^\\"\n]+"#))), string_content),
+            )),
+            "\"",
+        ),
+    )
+}
+
+rule bin {
+    seq(field(type, identifier), ".", "(", repeat(property), repeat(fragment), ")")
+}
+
+rule simple_element { seq(field(type, identifier), repeat(property)) }
+
+rule reference {
+    seq(optional(field(element, identifier)), ".", sep1(field(pad, identifier), ","))
+}
+
+rule property {
+    seq(field(key, identifier), "=", field(value, value))
+}
+
+rule identifier {
+    regexp(r"(\p{XID_Start}|_|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})(\p{XID_Continue}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8}|[-])*")
+}
+
+rule value { choice(token_immediate(regexp(r#"[^\s";!,]+"#)), string_literal) }
+
+rule caps { sep1(cap, ";") }
+
+rule cap {
+    seq(identifier, "/", identifier, optional(seq(",", sep1(property, ","))))
+}
+
+rule mimetype { token_immediate(regexp(r"[\w-]+\/[\w-]+")) }
