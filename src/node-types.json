@@ -108,6 +108,7 @@
   {
     "type": "pipeline",
     "named": true,
+    "root": true,
     "fields": {},
     "children": {
       "multiple": true,
